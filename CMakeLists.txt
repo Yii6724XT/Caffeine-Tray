@@ -55,6 +55,9 @@ set_target_properties(dbus-1 PROPERTIES
 add_executable(caffeine
     src/caffeine.c
     src/theme.c
+    src/icon.c
+    src/screensaver.c
+    src/sni.c
 )
 
 target_include_directories(caffeine PRIVATE
