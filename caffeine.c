@@ -32,6 +32,11 @@
 #define SS_PATH     "/org/freedesktop/ScreenSaver"
 #define SS_IFACE    "org.freedesktop.ScreenSaver"
 
+/* xdg-desktop-portal theme detection */
+#define PORTAL_SERVICE  "org.freedesktop.impl.portal.Settings"
+#define PORTAL_PATH     "/org/freedesktop/portal/desktop"
+#define PORTAL_IFACE    "org.freedesktop.impl.portal.Settings"
+
 /* Custom signal we emit on click */
 #define APP_IFACE       "com.caffeine.Tray"
 #define APP_SIGNAL      "CaffeineToggled"
@@ -45,16 +50,27 @@
 #define ICON_W 22
 #define ICON_H 22
 
-/* Icons: 0 = normal (caffeine off), 1 = active (caffeine on) */
-static const unsigned char s_icon_data[2][ICON_W * ICON_H * 4] = {
-    {
-#include "icon-off.inc"
+/* Icons: [caffeine_off/on][light/dark] */
+static const unsigned char s_icon_data[2][2][ICON_W * ICON_H * 4] = {
+    {  /* caffeine OFF */
+        {  /* light theme */
+#include "icon-cup-light.inc"
+        },
+        {  /* dark theme */
+#include "icon-cup-dark.inc"
+        },
     },
-    {
-#include "icon-on.inc"
-    }
+    {  /* caffeine ON */
+        {  /* light theme */
+#include "icon-coffee-light.inc"
+        },
+        {  /* dark theme */
+#include "icon-coffee-dark.inc"
+        },
+    },
 };
 static int s_caffeine_on = 0;
+static int s_dark_theme  = 0;
 
 /* ──────────────────────────────────────────────
  * Global state
@@ -66,6 +82,63 @@ static struct timespec s_last_right_click = {0, 0};
 
 /* Caffeine (screensaver inhibition) state */
 static dbus_uint32_t s_ss_cookie = 0;
+
+/* Forward declarations */
+static void emit_new_icon_signal(void);
+static void emit_new_tooltip_signal(void);
+
+/* ──────────────────────────────────────────────
+ * Query and monitor color-scheme via D-Bus
+ * ────────────────────────────────────────────── */
+static int query_color_scheme(void)
+{
+    DBusMessage *call, *reply;
+    DBusError err = DBUS_ERROR_INIT;
+    int dark = 0;
+
+    call = dbus_message_new_method_call(
+        PORTAL_SERVICE, PORTAL_PATH,
+        DBUS_INTERFACE_PROPERTIES, "Get");
+    if (!call) return 0;
+
+    const char *iface  = "org.freedesktop.appearance";
+    const char *prop   = "color-scheme";
+    dbus_message_append_args(call,
+        DBUS_TYPE_STRING, &iface,
+        DBUS_TYPE_STRING, &prop,
+        DBUS_TYPE_INVALID);
+
+    reply = dbus_connection_send_with_reply_and_block(s_conn, call,
+                DBUS_TIMEOUT_USE_DEFAULT, &err);
+    dbus_message_unref(call);
+
+    if (reply) {
+        DBusMessageIter iter, variant;
+        dbus_message_iter_init(reply, &iter);
+        if (dbus_message_iter_get_arg_type(&iter) == DBUS_TYPE_VARIANT) {
+            dbus_message_iter_recurse(&iter, &variant);
+            if (dbus_message_iter_get_arg_type(&variant) == DBUS_TYPE_UINT32) {
+                dbus_uint32_t val;
+                dbus_message_iter_get_basic(&variant, &val);
+                dark = (val == 2);  /* 0=unspecified, 1=light, 2=dark */
+            }
+        }
+        dbus_message_unref(reply);
+    } else {
+        dbus_error_free(&err);
+    }
+
+    return dark;
+}
+
+/* ──────────────────────────────────────────────
+ * Update icon and tooltip to match current state+theme
+ * ────────────────────────────────────────────── */
+static void refresh_icon(void)
+{
+    emit_new_icon_signal();
+    emit_new_tooltip_signal();
+}
 
 /* ──────────────────────────────────────────────
  * Caffeine: inhibit / uninhibit screensaver
@@ -134,8 +207,6 @@ static void caffeine_disable(void)
  * Update tooltip via SNI NewToolTip signal
  * ────────────────────────────────────────────── */
 /* Forward declaration */
-static void emit_new_icon_signal(void);
-
 static void emit_new_tooltip_signal(void)
 {
     DBusMessage *msg = dbus_message_new_signal(SNI_PATH, SNI_IFACE, "NewToolTip");
@@ -156,8 +227,7 @@ static void toggle_caffeine(void)
     else
         caffeine_disable();
 
-    emit_new_icon_signal();
-    emit_new_tooltip_signal();
+    refresh_icon();
 
     printf("[caffeine] Caffeine %s  cookie=%u\n",
            s_caffeine_on ? "ON" : "OFF", s_ss_cookie);
@@ -320,7 +390,7 @@ static dbus_bool_t append_icon_pixmap(DBusMessageIter *iter)
     /* Append bytes one by one */
     int i;
     for (i = 0; i < total_bytes; i++) {
-        unsigned char b = s_icon_data[s_caffeine_on][i];
+        unsigned char b = s_icon_data[s_caffeine_on][s_dark_theme][i];
         if (!dbus_message_iter_append_basic(&byte_array, DBUS_TYPE_BYTE, &b)) {
             dbus_message_iter_abandon_container(&struct_iter, &byte_array);
             dbus_message_iter_abandon_container(&array, &struct_iter);
@@ -564,6 +634,32 @@ static dbus_bool_t handle_properties_get_all(DBusMessage *msg,
 }
 
 /* ──────────────────────────────────────────────
+ * D-Bus filter: catch SettingChanged from portal
+ * ────────────────────────────────────────────── */
+static DBusHandlerResult
+filter_message(DBusConnection *connection,
+              DBusMessage    *msg,
+              void           *user_data)
+{
+    (void)connection;
+    (void)user_data;
+
+    if (dbus_message_is_signal(msg, PORTAL_IFACE, "SettingChanged")) {
+        int new_dark = query_color_scheme();
+        if (new_dark != s_dark_theme) {
+            s_dark_theme = new_dark;
+            printf("[caffeine] Theme changed to %s\n",
+                   s_dark_theme ? "dark" : "light");
+            fflush(stdout);
+            refresh_icon();
+        }
+        return DBUS_HANDLER_RESULT_HANDLED;
+    }
+
+    return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+}
+
+/* ──────────────────────────────────────────────
  * D-Bus object path message handler
  * ────────────────────────────────────────────── */
 static DBusHandlerResult
@@ -786,6 +882,27 @@ int main(void)
         goto out;
     }
     printf("[caffeine] Object path registered: %s\n", SNI_PATH);
+
+    /* ── Query initial color-scheme ── */
+    s_dark_theme = query_color_scheme();
+    printf("[caffeine] Color scheme: %s\n",
+           s_dark_theme ? "dark" : "light");
+
+    /* ── Listen for theme changes via portal ── */
+    if (!dbus_connection_add_filter(s_conn, filter_message, NULL, NULL)) {
+        fprintf(stderr, "Warning: cannot add D-Bus filter\n");
+    }
+    {
+        DBusError m_err = DBUS_ERROR_INIT;
+        const char *rule = "type='signal',"
+            "interface='" PORTAL_IFACE "',"
+            "member='SettingChanged'";
+        dbus_bus_add_match(s_conn, rule, &m_err);
+        if (dbus_error_is_set(&m_err)) {
+            fprintf(stderr, "Warning: add match failed: %s\n", m_err.message);
+            dbus_error_free(&m_err);
+        }
+    }
 
     /* ── Register with StatusNotifierWatcher ── */
     register_with_watcher(s_conn);
