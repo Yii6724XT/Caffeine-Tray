@@ -52,9 +52,16 @@ set_target_properties(dbus-1 PROPERTIES
 # ─────────────────────────────────────────────────────────────────
 # Executable
 # ─────────────────────────────────────────────────────────────────
-add_executable(caffeine caffeine.c theme.c)
+add_executable(caffeine
+    src/caffeine.c
+    src/theme.c
+)
 
-target_include_directories(caffeine PRIVATE "${DBUS_INCLUDE_DIR}")
+target_include_directories(caffeine PRIVATE
+    "${DBUS_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/icon"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
 target_link_libraries(caffeine PRIVATE dbus-1 pthread rt dl)
 target_link_options(caffeine PRIVATE -static)
 
