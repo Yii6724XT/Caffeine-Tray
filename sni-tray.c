@@ -59,9 +59,16 @@
 #define ICON_W 22
 #define ICON_H 22
 
-static const unsigned char s_icon_data[ICON_W * ICON_H * 4] = {
+/* Two toggleable icons: index 0 = green, index 1 = blue */
+static const unsigned char s_icon_data[2][ICON_W * ICON_H * 4] = {
+    {
 #include "icon_data.inc"
+    },
+    {
+#include "icon_data2.inc"
+    }
 };
+static int s_icon_index = 0;
 
 /* ──────────────────────────────────────────────
  * Global state
@@ -78,6 +85,18 @@ static void handle_signal(int sig)
 {
     (void)sig;
     s_running = 0;
+}
+
+/* ──────────────────────────────────────────────
+ * Emit org.kde.StatusNotifierItem.NewIcon
+ * ────────────────────────────────────────────── */
+static void emit_new_icon_signal(void)
+{
+    DBusMessage *msg = dbus_message_new_signal(SNI_PATH, SNI_IFACE, "NewIcon");
+    if (msg) {
+        dbus_connection_send(s_conn, msg, NULL);
+        dbus_message_unref(msg);
+    }
 }
 
 /* ──────────────────────────────────────────────
@@ -214,7 +233,7 @@ static dbus_bool_t append_icon_pixmap(DBusMessageIter *iter)
     /* Append bytes one by one */
     int i;
     for (i = 0; i < total_bytes; i++) {
-        unsigned char b = s_icon_data[i];
+        unsigned char b = s_icon_data[s_icon_index][i];
         if (!dbus_message_iter_append_basic(&byte_array, DBUS_TYPE_BYTE, &b)) {
             dbus_message_iter_abandon_container(&struct_iter, &byte_array);
             dbus_message_iter_abandon_container(&array, &struct_iter);
@@ -487,7 +506,11 @@ object_message_handler(DBusConnection *conn,
                 dbus_message_unref(reply);
             }
             s_click_count++;
-            printf("[sni-tray] Activate (left click) #%d\n", s_click_count);
+            /* Toggle icon and notify host */
+            s_icon_index = !s_icon_index;
+            emit_new_icon_signal();
+            printf("[sni-tray] Activate (left click) #%d  icon=%s\n",
+                   s_click_count, s_icon_index ? "blue" : "green");
             fflush(stdout);
             emit_click_signal("activate");
         } else if (strcmp(member, "ContextMenu") == 0) {
