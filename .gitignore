@@ -1,7 +1,15 @@
 build/
+cmake-build-debug/
 *.o
 *.so
 *.swp
 *.swo
 *~
+.idea
+.vscode
 .DS_Store
+
+# Downloaded dbus source and tarball; only the built artifacts in
+# 3rdparty/dbus/ are kept for reproducibility.
+3rdparty/dbus-src/
+3rdparty/dbus.tar.gz

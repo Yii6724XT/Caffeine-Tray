@@ -1,15 +1,32 @@
 cmake_minimum_required(VERSION 3.16)
+
+# ─────────────────────────────────────────────────────────────────
+# Compiler selection
+# ─────────────────────────────────────────────────────────────────
+# Prefer musl-gcc for a truly static, portable binary. It avoids the
+# glibc NSS warnings that appear when statically linking libdbus with
+# glibc (getaddrinfo/getpwnam_r/etc. still need shared NSS modules).
+find_program(MUSL_GCC musl-gcc)
+if(MUSL_GCC)
+    set(CMAKE_C_COMPILER "${MUSL_GCC}" CACHE FILEPATH "C compiler" FORCE)
+    message(STATUS "Using musl-gcc: ${MUSL_GCC}")
+else()
+    message(WARNING
+        "musl-gcc not found. Falling back to the system compiler.\n"
+        "Static linking with glibc may produce NSS warnings;\n"
+        "install musl-gcc (e.g. 'dnf install musl-gcc') for a clean build.")
+endif()
+
 project(caffeine C)
 
 # ─────────────────────────────────────────────────────────────────
 # Project-level layout
 # ─────────────────────────────────────────────────────────────────
 # 3rdparty/dbus/
-#   lib/libdbus-1.a         — static libdbus-1 library
+#   lib/libdbus-1.a         — static libdbus-1 library (musl-built)
 #   include/dbus-1.0/dbus/  — public headers (dbus.h, dbus-*.h, dbus-arch-deps.h)
 #
-# All paths are relative to the source tree — no external dependencies
-# beyond libc, libpthread, librt, libdl (all statically linked).
+# All paths are relative to the source tree.
 
 set(DBUS_ROOT  "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/dbus")
 set(DBUS_STATIC_LIB  "${DBUS_ROOT}/lib/libdbus-1.a")
@@ -29,25 +46,37 @@ add_compile_definitions(_POSIX_C_SOURCE=199309L)
 if(NOT EXISTS "${DBUS_STATIC_LIB}")
     message(FATAL_ERROR
         "Static libdbus-1 not found at ${DBUS_STATIC_LIB}\n"
-        "Rebuild it with:\n"
-        "  cd /tmp && curl -L https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.2/dbus-dbus-1.16.2.tar.gz -o dbus.tar.gz\n"
+        "Rebuild it (musl-gcc recommended) with:\n"
+        "  mkdir -p 3rdparty/dbus-src && cd 3rdparty/dbus-src\n"
+        "  curl -L https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.2/dbus-dbus-1.16.2.tar.gz -o dbus.tar.gz\n"
         "  tar xzf dbus.tar.gz && cd dbus-dbus-1.16.2\n"
-        "  meson setup build-static -Ddefault_library=static -Dmessage_bus=false\n"
+        "  CC=musl-gcc meson setup build-musl -Ddefault_library=static -Dmessage_bus=false\n"
         "      -Dtools=false -Ddoxygen_docs=disabled -Dxml_docs=disabled\n"
         "      -Dmodular_tests=disabled -Dasserts=false -Dverbose_mode=false\n"
         "      -Dintrusive_tests=false -Dinstalled_tests=false\n"
         "      -Dx11_autolaunch=disabled -Dlaunchd=disabled -Dapparmor=disabled\n"
         "      -Dselinux=disabled -Dlibaudit=disabled -Dsystemd=disabled\n"
         "      --buildtype=release\n"
-        "  ninja -C build-static\n"
-        "  cp build-static/dbus/libdbus-1.a ${DBUS_STATIC_LIB}\n"
-        "  cp dbus/dbus.h dbus/dbus-*.h ${DBUS_INCLUDE_DIR}/dbus/\n")
+        "  ninja -C build-musl\n"
+        "  mkdir -p ../../dbus/lib ../../dbus/include/dbus-1.0/dbus\n"
+        "  cp build-musl/dbus/libdbus-1.a ../../dbus/lib/\n"
+        "  cp dbus/dbus.h dbus/dbus-*.h ../../dbus/include/dbus-1.0/dbus/\n"
+        "  cp build-musl/dbus/dbus-arch-deps.h ../../dbus/include/dbus-1.0/dbus/")
 endif()
 
 add_library(dbus-1 STATIC IMPORTED GLOBAL)
 set_target_properties(dbus-1 PROPERTIES
-    IMPORTED_LOCATION "${DBUS_STATIC_LIB}"
-    INTERFACE_LINK_LIBRARIES "pthread;rt;dl")
+    IMPORTED_LOCATION "${DBUS_STATIC_LIB}")
+
+if(MUSL_GCC)
+    # musl integrates pthread, rt and dl into libc; no extra libs needed.
+    set_target_properties(dbus-1 PROPERTIES
+        INTERFACE_LINK_LIBRARIES "")
+else()
+    # glibc static link needs explicit helper libraries.
+    set_target_properties(dbus-1 PROPERTIES
+        INTERFACE_LINK_LIBRARIES "pthread;rt;dl")
+endif()
 
 # ─────────────────────────────────────────────────────────────────
 # Executable
@@ -65,7 +94,13 @@ target_include_directories(caffeine PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/icon"
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
-target_link_libraries(caffeine PRIVATE dbus-1 pthread rt dl)
+
+if(MUSL_GCC)
+    target_link_libraries(caffeine PRIVATE dbus-1)
+else()
+    target_link_libraries(caffeine PRIVATE dbus-1 pthread rt dl)
+endif()
+
 target_link_options(caffeine PRIVATE -static)
 
 # ─────────────────────────────────────────────────────────────────
