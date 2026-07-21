@@ -46,6 +46,11 @@
 #define WATCHER_PATH    "/StatusNotifierWatcher"
 #define WATCHER_IFACE   "org.kde.StatusNotifierWatcher"
 
+/* Screensaver inhibition (Caffeine) */
+#define SS_SERVICE  "org.freedesktop.ScreenSaver"
+#define SS_PATH     "/org/freedesktop/ScreenSaver"
+#define SS_IFACE    "org.freedesktop.ScreenSaver"
+
 /* Custom signal we emit on click */
 #define APP_IFACE       "com.example.SniTray"
 #define APP_SIGNAL      "TrayClicked"
@@ -59,7 +64,7 @@
 #define ICON_W 22
 #define ICON_H 22
 
-/* Two toggleable icons: index 0 = green, index 1 = blue */
+/* Icons: 0 = normal (caffeine off), 1 = active (caffeine on) */
 static const unsigned char s_icon_data[2][ICON_W * ICON_H * 4] = {
     {
 #include "icon_data.inc"
@@ -68,7 +73,7 @@ static const unsigned char s_icon_data[2][ICON_W * ICON_H * 4] = {
 #include "icon_data2.inc"
     }
 };
-static int s_icon_index = 0;
+static int s_caffeine_on = 0;
 
 /* ──────────────────────────────────────────────
  * Global state
@@ -77,6 +82,106 @@ static DBusConnection *s_conn = NULL;
 static volatile sig_atomic_t s_running = 1;
 static int s_click_count = 0;
 static struct timespec s_last_right_click = {0, 0};
+
+/* Caffeine (screensaver inhibition) state */
+static dbus_uint32_t s_ss_cookie = 0;
+
+/* ──────────────────────────────────────────────
+ * Caffeine: inhibit / uninhibit screensaver
+ * ────────────────────────────────────────────── */
+static void caffeine_enable(void)
+{
+    DBusMessage *call, *reply;
+    DBusError err = DBUS_ERROR_INIT;
+    const char *app_name = APP_NAME;
+    const char *reason   = "Caffeine mode";
+
+    call = dbus_message_new_method_call(SS_SERVICE, SS_PATH, SS_IFACE,
+                                        "Inhibit");
+    if (!call) return;
+
+    dbus_message_append_args(call,
+        DBUS_TYPE_STRING, &app_name,
+        DBUS_TYPE_STRING, &reason,
+        DBUS_TYPE_INVALID);
+
+    reply = dbus_connection_send_with_reply_and_block(s_conn, call,
+                DBUS_TIMEOUT_USE_DEFAULT, &err);
+    dbus_message_unref(call);
+
+    if (!reply) {
+        fprintf(stderr, "[sni-tray] Inhibit failed: %s\n", err.message);
+        dbus_error_free(&err);
+        return;
+    }
+
+    dbus_message_get_args(reply, &err,
+        DBUS_TYPE_UINT32, &s_ss_cookie,
+        DBUS_TYPE_INVALID);
+    dbus_message_unref(reply);
+}
+
+static void caffeine_disable(void)
+{
+    if (s_ss_cookie == 0) return;
+
+    DBusMessage *call;
+    DBusError err = DBUS_ERROR_INIT;
+    dbus_uint32_t cookie = s_ss_cookie;
+
+    call = dbus_message_new_method_call(SS_SERVICE, SS_PATH, SS_IFACE,
+                                        "UnInhibit");
+    if (!call) return;
+
+    dbus_message_append_args(call,
+        DBUS_TYPE_UINT32, &cookie,
+        DBUS_TYPE_INVALID);
+
+    dbus_connection_send_with_reply_and_block(s_conn, call,
+        DBUS_TIMEOUT_USE_DEFAULT, &err);
+    dbus_message_unref(call);
+
+    if (dbus_error_is_set(&err)) {
+        fprintf(stderr, "[sni-tray] UnInhibit failed: %s\n", err.message);
+        dbus_error_free(&err);
+    }
+
+    s_ss_cookie = 0;
+}
+
+/* ──────────────────────────────────────────────
+ * Update tooltip via SNI NewToolTip signal
+ * ────────────────────────────────────────────── */
+/* Forward declaration */
+static void emit_new_icon_signal(void);
+
+static void emit_new_tooltip_signal(void)
+{
+    DBusMessage *msg = dbus_message_new_signal(SNI_PATH, SNI_IFACE, "NewToolTip");
+    if (msg) {
+        dbus_connection_send(s_conn, msg, NULL);
+        dbus_message_unref(msg);
+    }
+}
+
+/* ──────────────────────────────────────────────
+ * Toggle caffeine on/off
+ * ────────────────────────────────────────────── */
+static void toggle_caffeine(void)
+{
+    s_caffeine_on = !s_caffeine_on;
+    if (s_caffeine_on)
+        caffeine_enable();
+    else
+        caffeine_disable();
+
+    emit_new_icon_signal();
+    emit_new_tooltip_signal();
+
+    printf("[sni-tray] Caffeine %s  cookie=%u\n",
+           s_caffeine_on ? "ON" : "OFF", s_ss_cookie);
+    fflush(stdout);
+}
 
 /* ──────────────────────────────────────────────
  * Signal handler for clean shutdown
@@ -175,6 +280,7 @@ static const char *get_introspection_xml(void)
         "      <arg name=\"x\" type=\"i\" direction=\"in\"/>\n"
         "      <arg name=\"y\" type=\"i\" direction=\"in\"/>\n"
         "    </method>\n"
+        "    <property name=\"ToolTip\" type=\"(sa(iiay)ss)\" access=\"read\"/>\n"
 
         "    <signal name=\"NewIcon\"/>\n"
         "    <signal name=\"NewToolTip\"/>\n"
@@ -233,7 +339,7 @@ static dbus_bool_t append_icon_pixmap(DBusMessageIter *iter)
     /* Append bytes one by one */
     int i;
     for (i = 0; i < total_bytes; i++) {
-        unsigned char b = s_icon_data[s_icon_index][i];
+        unsigned char b = s_icon_data[s_caffeine_on][i];
         if (!dbus_message_iter_append_basic(&byte_array, DBUS_TYPE_BYTE, &b)) {
             dbus_message_iter_abandon_container(&struct_iter, &byte_array);
             dbus_message_iter_abandon_container(&array, &struct_iter);
@@ -290,6 +396,7 @@ static dbus_bool_t handle_properties_get(DBusMessage *msg,
     else if (strcmp(prop, "IconPixmap") == 0)  variant_sig = "a(iiay)";
     else if (strcmp(prop, "ItemIsMenu") == 0)  variant_sig = DBUS_TYPE_BOOLEAN_AS_STRING;
     else if (strcmp(prop, "Menu") == 0)        variant_sig = DBUS_TYPE_OBJECT_PATH_AS_STRING;
+    else if (strcmp(prop, "ToolTip") == 0)     variant_sig = "(sa(iiay)ss)";
 
     if (!variant_sig)
         return FALSE;
@@ -330,6 +437,21 @@ static dbus_bool_t handle_properties_get(DBusMessage *msg,
     } else if (strcmp(prop, "Menu") == 0) {
         const char *v = "/NO_DBUSMENU";
         dbus_message_iter_append_basic(&variant, DBUS_TYPE_OBJECT_PATH, &v);
+    } else if (strcmp(prop, "ToolTip") == 0) {
+        /* ToolTip: (sa(iiay)ss) — icon name, icon pixmap array, title, body */
+        DBusMessageIter tt_struct, tt_empty_array;
+        const char *tt_title = s_caffeine_on ? "Caffeine ON — 已阻止息屏" : "Caffeine OFF — 正常";
+        const char *tt_body  = "";
+        const char *tt_icon  = "";
+        dbus_message_iter_open_container(&variant, DBUS_TYPE_STRUCT,
+            NULL, &tt_struct);
+        dbus_message_iter_append_basic(&tt_struct, DBUS_TYPE_STRING, &tt_icon);
+        dbus_message_iter_open_container(&tt_struct, DBUS_TYPE_ARRAY,
+            "(iiay)", &tt_empty_array);
+        dbus_message_iter_close_container(&tt_struct, &tt_empty_array);
+        dbus_message_iter_append_basic(&tt_struct, DBUS_TYPE_STRING, &tt_title);
+        dbus_message_iter_append_basic(&tt_struct, DBUS_TYPE_STRING, &tt_body);
+        dbus_message_iter_close_container(&variant, &tt_struct);
     } else {
         dbus_message_unref(*reply);
         *reply = NULL;
@@ -430,6 +552,31 @@ static dbus_bool_t handle_properties_get_all(DBusMessage *msg,
     APPEND_DICT_ENTRY_BOOL(  "ItemIsMenu",  FALSE);
     APPEND_DICT_ENTRY_STRING("Menu",        "/NO_DBUSMENU");
 
+    /* ToolTip */
+    {
+        DBusMessageIter _dentry, _dvar, _tt_struct, _tt_empty;
+        const char *_pname = "ToolTip";
+        const char *_tt_icon = "";
+        const char *_tt_title = s_caffeine_on ? "Caffeine ON — 已阻止息屏" : "Caffeine OFF — 正常";
+        const char *_tt_body  = "";
+        dbus_message_iter_open_container(&arr, DBUS_TYPE_DICT_ENTRY,
+            NULL, &_dentry);
+        dbus_message_iter_append_basic(&_dentry, DBUS_TYPE_STRING, &_pname);
+        dbus_message_iter_open_container(&_dentry, DBUS_TYPE_VARIANT,
+            "(sa(iiay)ss)", &_dvar);
+        dbus_message_iter_open_container(&_dvar, DBUS_TYPE_STRUCT,
+            NULL, &_tt_struct);
+        dbus_message_iter_append_basic(&_tt_struct, DBUS_TYPE_STRING, &_tt_icon);
+        dbus_message_iter_open_container(&_tt_struct, DBUS_TYPE_ARRAY,
+            "(iiay)", &_tt_empty);
+        dbus_message_iter_close_container(&_tt_struct, &_tt_empty);
+        dbus_message_iter_append_basic(&_tt_struct, DBUS_TYPE_STRING, &_tt_title);
+        dbus_message_iter_append_basic(&_tt_struct, DBUS_TYPE_STRING, &_tt_body);
+        dbus_message_iter_close_container(&_dvar, &_tt_struct);
+        dbus_message_iter_close_container(&_dentry, &_dvar);
+        dbus_message_iter_close_container(&arr, &_dentry);
+    }
+
     dbus_message_iter_close_container(&sub, &arr);
 
     return TRUE;
@@ -506,11 +653,8 @@ object_message_handler(DBusConnection *conn,
                 dbus_message_unref(reply);
             }
             s_click_count++;
-            /* Toggle icon and notify host */
-            s_icon_index = !s_icon_index;
-            emit_new_icon_signal();
-            printf("[sni-tray] Activate (left click) #%d  icon=%s\n",
-                   s_click_count, s_icon_index ? "blue" : "green");
+            toggle_caffeine();
+            printf("[sni-tray] Activate (left click) #%d\n", s_click_count);
             fflush(stdout);
             emit_click_signal("activate");
         } else if (strcmp(member, "ContextMenu") == 0) {
@@ -682,6 +826,7 @@ int main(void)
 
     printf("\n[sni-tray] Shutting down...\n");
     fflush(stdout);
+    caffeine_disable();
     ret = 0;
 
 out:
