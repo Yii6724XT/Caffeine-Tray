@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(sni-tray C)
+project(caffeine C)
 
 # ─────────────────────────────────────────────────────────────────
 # Project-level layout
@@ -12,7 +12,6 @@ project(sni-tray C)
 # beyond libc, libpthread, librt, libdl (all statically linked).
 
 set(DBUS_ROOT  "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/dbus")
-
 set(DBUS_STATIC_LIB  "${DBUS_ROOT}/lib/libdbus-1.a")
 set(DBUS_INCLUDE_DIR "${DBUS_ROOT}/include/dbus-1.0")
 
@@ -22,8 +21,6 @@ set(DBUS_INCLUDE_DIR "${DBUS_ROOT}/include/dbus-1.0")
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
-
-# clock_gettime() needs POSIX 199309
 add_compile_definitions(_POSIX_C_SOURCE=199309L)
 
 # ─────────────────────────────────────────────────────────────────
@@ -33,8 +30,7 @@ if(NOT EXISTS "${DBUS_STATIC_LIB}")
     message(FATAL_ERROR
         "Static libdbus-1 not found at ${DBUS_STATIC_LIB}\n"
         "Rebuild it with:\n"
-        "  cd /tmp\n"
-        "  curl -L https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.2/dbus-dbus-1.16.2.tar.gz -o dbus.tar.gz\n"
+        "  cd /tmp && curl -L https://gitlab.freedesktop.org/dbus/dbus/-/archive/dbus-1.16.2/dbus-dbus-1.16.2.tar.gz -o dbus.tar.gz\n"
         "  tar xzf dbus.tar.gz && cd dbus-dbus-1.16.2\n"
         "  meson setup build-static -Ddefault_library=static -Dmessage_bus=false\n"
         "      -Dtools=false -Ddoxygen_docs=disabled -Dxml_docs=disabled\n"
@@ -56,26 +52,26 @@ set_target_properties(dbus-1 PROPERTIES
 # ─────────────────────────────────────────────────────────────────
 # Executable
 # ─────────────────────────────────────────────────────────────────
-add_executable(sni-tray sni-tray.c)
+add_executable(caffeine caffeine.c)
 
-target_include_directories(sni-tray PRIVATE "${DBUS_INCLUDE_DIR}")
-target_link_libraries(sni-tray PRIVATE dbus-1 pthread rt dl)
-target_link_options(sni-tray PRIVATE -static)
+target_include_directories(caffeine PRIVATE "${DBUS_INCLUDE_DIR}")
+target_link_libraries(caffeine PRIVATE dbus-1 pthread rt dl)
+target_link_options(caffeine PRIVATE -static)
 
 # ─────────────────────────────────────────────────────────────────
 # Post-build: strip the binary
 # ─────────────────────────────────────────────────────────────────
-add_custom_command(TARGET sni-tray POST_BUILD
-    COMMAND strip --strip-all "$<TARGET_FILE:sni-tray>"
-    COMMENT "Stripping sni-tray …"
+add_custom_command(TARGET caffeine POST_BUILD
+    COMMAND strip --strip-all "$<TARGET_FILE:caffeine>"
+    COMMENT "Stripping caffeine …"
     VERBATIM)
 
 # ─────────────────────────────────────────────────────────────────
 # Convenience target
 # ─────────────────────────────────────────────────────────────────
 add_custom_target(dist
-    COMMAND ${CMAKE_COMMAND} -E echo "=== sni-tray build info ==="
-    COMMAND ls -lh "$<TARGET_FILE:sni-tray>"
+    COMMAND ${CMAKE_COMMAND} -E echo "=== caffeine build info ==="
+    COMMAND ls -lh "$<TARGET_FILE:caffeine>"
     COMMAND ${CMAKE_COMMAND} -E echo "==========================="
     COMMENT "Show distribution build info"
-    DEPENDS sni-tray)
+    DEPENDS caffeine)

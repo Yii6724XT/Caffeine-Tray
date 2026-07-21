@@ -1,28 +1,9 @@
 /*
- * sni-tray.c — Minimal StatusNotifierItem system tray demo
+ * caffeine.c — Caffeine tray: inhibit screensaver via StatusNotifierItem
  *
- * Statically links libdbus-1, embeds a 22x22 icon, registers on D-Bus,
- * and responds to mouse clicks by sending a custom D-Bus signal.
- *
- * Build:
- *   gcc -static -Os -flto \
- *       -I/tmp/dbus-dbus-1.16.2 \
- *       -I/usr/include/dbus-1.0 \
- *       -I/usr/lib64/dbus-1.0/include \
- *       sni-tray.c \
- *       /tmp/dbus-dbus-1.16.2/build-static/dbus/libdbus-1.a \
- *       -lpthread -lrt -ldl \
- *       -o sni-tray
- *
- * Strip:
- *   strip --strip-all sni-tray
- *
- * Run:
- *   ./sni-tray
- *
- * Prerequisites:
- *   - A D-Bus session bus (always present in a desktop session)
- *   - An SNI-compatible tray host (KDE Plasma, Waybar, sfwbar, etc.)
+ * Statically links libdbus-1, embeds 22x22 icons, registers on D-Bus
+ * as a StatusNotifierItem. Left-click toggles screensaver inhibition
+ * (Caffeine mode).
  */
 
 #include <stdio.h>
@@ -37,8 +18,8 @@
 /* ──────────────────────────────────────────────
  * Configuration
  * ────────────────────────────────────────────── */
-#define APP_NAME        "Minimal SNI Tray"
-#define APP_ID          "sni-tray-demo"
+#define APP_NAME        "Caffeine"
+#define APP_ID          "caffeine-tray"
 
 #define SNI_IFACE       "org.kde.StatusNotifierItem"
 #define SNI_PATH        "/StatusNotifierItem"
@@ -52,8 +33,8 @@
 #define SS_IFACE    "org.freedesktop.ScreenSaver"
 
 /* Custom signal we emit on click */
-#define APP_IFACE       "com.example.SniTray"
-#define APP_SIGNAL      "TrayClicked"
+#define APP_IFACE       "com.caffeine.Tray"
+#define APP_SIGNAL      "CaffeineToggled"
 
 /* ──────────────────────────────────────────────
  * Embedded 22x22 icon in ARGB big-endian format
@@ -67,10 +48,10 @@
 /* Icons: 0 = normal (caffeine off), 1 = active (caffeine on) */
 static const unsigned char s_icon_data[2][ICON_W * ICON_H * 4] = {
     {
-#include "icon_data.inc"
+#include "icon-off.inc"
     },
     {
-#include "icon_data2.inc"
+#include "icon-on.inc"
     }
 };
 static int s_caffeine_on = 0;
@@ -110,7 +91,7 @@ static void caffeine_enable(void)
     dbus_message_unref(call);
 
     if (!reply) {
-        fprintf(stderr, "[sni-tray] Inhibit failed: %s\n", err.message);
+        fprintf(stderr, "[caffeine] Inhibit failed: %s\n", err.message);
         dbus_error_free(&err);
         return;
     }
@@ -142,7 +123,7 @@ static void caffeine_disable(void)
     dbus_message_unref(call);
 
     if (dbus_error_is_set(&err)) {
-        fprintf(stderr, "[sni-tray] UnInhibit failed: %s\n", err.message);
+        fprintf(stderr, "[caffeine] UnInhibit failed: %s\n", err.message);
         dbus_error_free(&err);
     }
 
@@ -178,7 +159,7 @@ static void toggle_caffeine(void)
     emit_new_icon_signal();
     emit_new_tooltip_signal();
 
-    printf("[sni-tray] Caffeine %s  cookie=%u\n",
+    printf("[caffeine] Caffeine %s  cookie=%u\n",
            s_caffeine_on ? "ON" : "OFF", s_ss_cookie);
     fflush(stdout);
 }
@@ -654,7 +635,7 @@ object_message_handler(DBusConnection *conn,
             }
             s_click_count++;
             toggle_caffeine();
-            printf("[sni-tray] Activate (left click) #%d\n", s_click_count);
+            printf("[caffeine] Activate (left click) #%d\n", s_click_count);
             fflush(stdout);
             emit_click_signal("activate");
         } else if (strcmp(member, "ContextMenu") == 0) {
@@ -664,7 +645,7 @@ object_message_handler(DBusConnection *conn,
                 dbus_message_unref(reply);
             }
             s_click_count++;
-            printf("[sni-tray] ContextMenu (right click) #%d\n", s_click_count);
+            printf("[caffeine] ContextMenu (right click) #%d\n", s_click_count);
             fflush(stdout);
             emit_click_signal("context-menu");
 
@@ -674,7 +655,7 @@ object_message_handler(DBusConnection *conn,
             long ms = (now.tv_sec - s_last_right_click.tv_sec) * 1000
                      + (now.tv_nsec - s_last_right_click.tv_nsec) / 1000000;
             if (ms > 0 && ms < 400) {
-                printf("[sni-tray] Double right-click detected, exiting...\n");
+                printf("[caffeine] Double right-click detected, exiting...\n");
                 fflush(stdout);
                 s_running = 0;
             }
@@ -738,7 +719,7 @@ static dbus_bool_t register_with_watcher(DBusConnection *conn)
     dbus_message_unref(call);
 
     if (!reply) {
-        fprintf(stderr, "Warning: Registration with watcher failed: %s\n",
+        fprintf(stderr, "[caffeine] Warning: Registration with watcher failed: %s\n",
                 err.message);
         dbus_error_free(&err);
         /* Non-fatal: some hosts poll us, or we can retry later */
@@ -746,7 +727,7 @@ static dbus_bool_t register_with_watcher(DBusConnection *conn)
     }
 
     dbus_message_unref(reply);
-    printf("[sni-tray] Registered successfully with StatusNotifierWatcher\n");
+    printf("[caffeine] Registered successfully with StatusNotifierWatcher\n");
     fflush(stdout);
     return TRUE;
 }
@@ -763,7 +744,7 @@ int main(void)
     signal(SIGINT,  handle_signal);
     signal(SIGTERM, handle_signal);
 
-    printf("=== " APP_NAME " ===\n");
+    printf("=== Caffeine Tray ===\n");
     printf("PID: %d\n", getpid());
     printf("Registering StatusNotifierItem on D-Bus...\n");
     fflush(stdout);
@@ -783,15 +764,16 @@ int main(void)
         char name_buf[256];
         snprintf(name_buf, sizeof(name_buf),
                  "org.kde.StatusNotifierItem-%d-1", getpid());
+        /* Note: bus name follows StatusNotifierItem convention for host discovery */
         dbus_error_init(&init_err);
         int r = dbus_bus_request_name(s_conn, name_buf,
             DBUS_NAME_FLAG_DO_NOT_QUEUE, &init_err);
         if (r == DBUS_REQUEST_NAME_REPLY_PRIMARY_OWNER)
-            printf("[sni-tray] Bus name: %s\n", name_buf);
+            printf("[caffeine] Bus name: %s\n", name_buf);
         else if (r == DBUS_REQUEST_NAME_REPLY_EXISTS)
             printf("[sni-tray] Bus name %s already taken\n", name_buf);
         else if (dbus_error_is_set(&init_err))
-            fprintf(stderr, "Warning: name request: %s\n", init_err.message);
+            fprintf(stderr, "[caffeine] Warning: name request: %s\n", init_err.message);
         dbus_error_free(&init_err);
     }
 
@@ -803,7 +785,7 @@ int main(void)
         dbus_error_free(&init_err);
         goto out;
     }
-    printf("[sni-tray] Object path registered: %s\n", SNI_PATH);
+    printf("[caffeine] Object path registered: %s\n", SNI_PATH);
 
     /* ── Register with StatusNotifierWatcher ── */
     register_with_watcher(s_conn);
@@ -824,7 +806,7 @@ int main(void)
         }
     }
 
-    printf("\n[sni-tray] Shutting down...\n");
+    printf("\n[caffeine] Shutting down...\n");
     fflush(stdout);
     caffeine_disable();
     ret = 0;
