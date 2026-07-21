@@ -64,7 +64,6 @@ const char *sni_get_introspection_xml(void) {
             "  <interface name=\"" APP_IFACE "\">\n"
             "    <signal name=\"" APP_SIGNAL "\">\n"
             "      <arg name=\"reason\" type=\"s\"/>\n"
-            "      <arg name=\"count\"  type=\"i\"/>\n"
             "      <arg name=\"time\"   type=\"t\"/>\n"
             "    </signal>\n"
             "  </interface>\n"

@@ -167,7 +167,8 @@ ThemePreference theme_query(DBusConnection *conn) {
 }
 
 void theme_add_matches(DBusConnection *conn) {
-    DBusError err = DBUS_ERROR_INIT;
+    DBusError err;
+    dbus_error_init(&err);
 
     /* Frontend signal from xdg-desktop-portal */
     const char *rule = "type='signal',"
@@ -181,7 +182,6 @@ void theme_add_matches(DBusConnection *conn) {
     }
 
     /* Backend implementation signal (some compositors emit this directly) */
-    dbus_error_init(&err);
     const char *impl_rule = "type='signal',"
             "interface='org.freedesktop.impl.portal.Settings',"
             "member='SettingChanged'";

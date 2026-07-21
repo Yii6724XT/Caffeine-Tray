@@ -50,6 +50,5 @@ extern DBusConnection     *g_conn;
 extern volatile sig_atomic_t g_running;
 extern int                 g_caffeine_on;
 extern int                 g_dark_theme;
-extern int                 g_click_count;
 
 #endif /* COMMON_H */
