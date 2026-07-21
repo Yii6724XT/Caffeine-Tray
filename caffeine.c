@@ -15,6 +15,8 @@
 #include <time.h>
 #include <dbus/dbus.h>
 
+#include "theme.h"
+
 /* ──────────────────────────────────────────────
  * Configuration
  * ────────────────────────────────────────────── */
@@ -31,12 +33,6 @@
 #define SS_SERVICE  "org.freedesktop.ScreenSaver"
 #define SS_PATH     "/org/freedesktop/ScreenSaver"
 #define SS_IFACE    "org.freedesktop.ScreenSaver"
-
-/* xdg-desktop-portal theme detection & file fallback */
-#define PORTAL_SERVICE  "org.freedesktop.portal.Desktop"
-#define PORTAL_PATH     "/org/freedesktop/portal/desktop"
-#define PORTAL_IFACE    "org.freedesktop.portal.Settings"
-#define PORTAL_READ     "Read"
 
 /* Custom signal we emit on click */
 #define APP_IFACE       "com.caffeine.Tray"
@@ -87,114 +83,6 @@ static dbus_uint32_t s_ss_cookie = 0;
 /* Forward declarations */
 static void emit_new_icon_signal(void);
 static void emit_new_tooltip_signal(void);
-
-/* ──────────────────────────────────────────────
- * Query and monitor color-scheme via D-Bus
- * ────────────────────────────────────────────── */
-static int detect_dark_via_portal(void)
-{
-    DBusMessage *call, *reply;
-    DBusError err = DBUS_ERROR_INIT;
-    int dark = 0;
-
-    call = dbus_message_new_method_call(
-        PORTAL_SERVICE, PORTAL_PATH,
-        PORTAL_IFACE, PORTAL_READ);
-    if (!call) return -1;
-
-    const char *ns   = "org.freedesktop.appearance";
-    const char *key  = "color-scheme";
-    dbus_message_append_args(call,
-        DBUS_TYPE_STRING, &ns,
-        DBUS_TYPE_STRING, &key,
-        DBUS_TYPE_INVALID);
-
-    reply = dbus_connection_send_with_reply_and_block(s_conn, call,
-                DBUS_TIMEOUT_USE_DEFAULT, &err);
-    dbus_message_unref(call);
-
-    if (reply) {
-        /* Read returns (variant) */
-        DBusMessageIter iter, variant;
-        dbus_message_iter_init(reply, &iter);
-        if (dbus_message_iter_get_arg_type(&iter) == DBUS_TYPE_VARIANT) {
-            dbus_message_iter_recurse(&iter, &variant);
-            if (dbus_message_iter_get_arg_type(&variant) == DBUS_TYPE_UINT32) {
-                dbus_uint32_t val;
-                dbus_message_iter_get_basic(&variant, &val);
-                dark = (val == 2);  /* 0=unspecified, 1=light, 2=dark */
-            }
-        }
-        dbus_message_unref(reply);
-    } else {
-        dbus_error_free(&err);
-    }
-
-    return dark;
-}
-
-/* ──────────────────────────────────────────────
- * Fallback: parse GTK settings for dark theme
- * ────────────────────────────────────────────── */
-static int detect_dark_via_gtk(void)
-{
-    const char *paths[] = {
-        getenv("HOME"),
-        NULL
-    };
-    const char *rel[] = {
-        "/.config/gtk-4.0/settings.ini",
-        "/.config/gtk-3.0/settings.ini",
-        NULL
-    };
-    char buf[1024];
-    int i, j;
-
-    for (i = 0; rel[i]; i++) {
-        const char *home = getenv("HOME");
-        if (!home) continue;
-        snprintf(buf, sizeof(buf), "%s%s", home, rel[i]);
-
-        FILE *fp = fopen(buf, "r");
-        if (!fp) continue;
-
-        while (fgets(buf, sizeof(buf), fp)) {
-            /* Strip trailing newline */
-            size_t len = strlen(buf);
-            while (len > 0 && (buf[len-1] == '\n' || buf[len-1] == '\r'))
-                buf[--len] = '\0';
-
-            if (strcmp(buf, "gtk-application-prefer-dark-theme=true") == 0) {
-                fclose(fp);
-                return 1;
-            }
-        }
-        fclose(fp);
-    }
-
-    return 0;
-}
-
-/* ──────────────────────────────────────────────
- * Combined dark-theme detection
- *
- * Priority: GTK file > portal (portal often reports "light"
- * even on KDE dark mode; GTK config is more reliable).
- * ────────────────────────────────────────────── */
-static int query_color_scheme(void)
-{
-    int gtk_dark = detect_dark_via_gtk();
-    printf("[caffeine] GTK dark-theme: %s\n", gtk_dark ? "yes" : "no");
-    if (gtk_dark) return 1;
-
-    int portal = detect_dark_via_portal();
-    if (portal > 0) {
-        printf("[caffeine] Portal color-scheme: dark\n");
-        return 1;
-    }
-    printf("[caffeine] Portal color-scheme: light or unavailable\n");
-    return 0;
-}
 
 /* ──────────────────────────────────────────────
  * Update icon and tooltip to match current state+theme
@@ -331,7 +219,7 @@ static void emit_click_signal(const char *reason)
         return;
     }
 
-    DBusMessageIter iter, sub;
+    DBusMessageIter iter;
     dbus_message_iter_init_append(msg, &iter);
 
     /* Append reason string */
@@ -699,7 +587,7 @@ static dbus_bool_t handle_properties_get_all(DBusMessage *msg,
 }
 
 /* ──────────────────────────────────────────────
- * D-Bus filter: catch SettingChanged from portal
+ * D-Bus filter: catch color-scheme changes
  * ────────────────────────────────────────────── */
 static DBusHandlerResult
 filter_message(DBusConnection *connection,
@@ -709,10 +597,9 @@ filter_message(DBusConnection *connection,
     (void)connection;
     (void)user_data;
 
-    if (dbus_message_is_signal(msg, PORTAL_IFACE, "SettingChanged") ||
-        dbus_message_is_signal(msg, "org.freedesktop.impl.portal.Settings",
-                               "SettingChanged")) {
-        int new_dark = query_color_scheme();
+    ThemePreference new_pref;
+    if (theme_parse_change_signal(msg, &new_pref)) {
+        int new_dark = (new_pref == THEME_DARK);
         if (new_dark != s_dark_theme) {
             s_dark_theme = new_dark;
             printf("[caffeine] Theme changed to %s\n",
@@ -951,7 +838,7 @@ int main(void)
     printf("[caffeine] Object path registered: %s\n", SNI_PATH);
 
     /* ── Query initial color-scheme ── */
-    s_dark_theme = query_color_scheme();
+    s_dark_theme = (theme_query(s_conn) == THEME_DARK);
     printf("[caffeine] Color scheme: %s\n",
            s_dark_theme ? "dark" : "light");
 
@@ -959,17 +846,7 @@ int main(void)
     if (!dbus_connection_add_filter(s_conn, filter_message, NULL, NULL)) {
         fprintf(stderr, "Warning: cannot add D-Bus filter\n");
     }
-    {
-        DBusError m_err = DBUS_ERROR_INIT;
-        const char *rule = "type='signal',"
-            "interface='" PORTAL_IFACE "',"
-            "member='SettingChanged'";
-        dbus_bus_add_match(s_conn, rule, &m_err);
-        if (dbus_error_is_set(&m_err)) {
-            fprintf(stderr, "Warning: add match failed: %s\n", m_err.message);
-            dbus_error_free(&m_err);
-        }
-    }
+    theme_add_matches(s_conn);
 
     /* ── Register with StatusNotifierWatcher ── */
     register_with_watcher(s_conn);

@@ -52,7 +52,7 @@ set_target_properties(dbus-1 PROPERTIES
 # ─────────────────────────────────────────────────────────────────
 # Executable
 # ─────────────────────────────────────────────────────────────────
-add_executable(caffeine caffeine.c)
+add_executable(caffeine caffeine.c theme.c)
 
 target_include_directories(caffeine PRIVATE "${DBUS_INCLUDE_DIR}")
 target_link_libraries(caffeine PRIVATE dbus-1 pthread rt dl)
