@@ -1,4 +1,17 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.17)
+
+# ─────────────────────────────────────────────────────────────────
+# Generator & configuration setup
+# ─────────────────────────────────────────────────────────────────
+# Use a multi-config generator so Debug / Release can be selected at build time
+# (cmake --build . --config Release) without reconfiguring.
+# Recommended: cmake -G "Ninja Multi-Config" ..
+set(CMAKE_CONFIGURATION_TYPES "Debug;Release" CACHE STRING "Available build configurations")
+
+# For single-config generators (plain Ninja, Unix Makefiles) default to Release.
+if(NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+endif()
 
 # ─────────────────────────────────────────────────────────────────
 # Compiler selection
@@ -28,8 +41,8 @@ project(caffeine C)
 #
 # All paths are relative to the source tree.
 
-set(DBUS_ROOT  "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/dbus")
-set(DBUS_STATIC_LIB  "${DBUS_ROOT}/lib/libdbus-1.a")
+set(DBUS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/dbus")
+set(DBUS_STATIC_LIB "${DBUS_ROOT}/lib/libdbus-1.a")
 set(DBUS_INCLUDE_DIR "${DBUS_ROOT}/include/dbus-1.0")
 
 # ─────────────────────────────────────────────────────────────────
@@ -101,22 +114,45 @@ else()
     target_link_libraries(caffeine PRIVATE dbus-1 pthread rt dl)
 endif()
 
+# Static link in both Debug and Release; the binary is intended to be
+# self-contained. Debug keeps symbols; Release strips them below.
 target_link_options(caffeine PRIVATE -static)
 
+# Per-config compile flags
+#   Debug:   -g -O0 (keep symbols, disable optimization)
+#   Release: -O2 (optimize)
+target_compile_options(caffeine PRIVATE
+    $<$<CONFIG:Debug>:-g -O0>
+    $<$<CONFIG:Release>:-O2>
+)
+
 # ─────────────────────────────────────────────────────────────────
-# Post-build: strip the binary
+# Post-build: strip the binary in Release only
 # ─────────────────────────────────────────────────────────────────
+# Use a small generated CMake script so the strip step is a no-op in Debug
+# and actually strips in Release.
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/strip-if-release.cmake" "
+if(\"\${CONFIG}\" STREQUAL \"Release\")
+    execute_process(COMMAND ${CMAKE_STRIP} --strip-all \${TARGET_FILE})
+else()
+    message(STATUS \"Skipping strip in \${CONFIG} config\")
+endif()
+")
+
 add_custom_command(TARGET caffeine POST_BUILD
-    COMMAND strip --strip-all "$<TARGET_FILE:caffeine>"
-    COMMENT "Stripping caffeine …"
+    COMMAND ${CMAKE_COMMAND}
+        -DCONFIG=$<CONFIG>
+        -DTARGET_FILE=$<TARGET_FILE:caffeine>
+        -P "${CMAKE_CURRENT_BINARY_DIR}/strip-if-release.cmake"
+    COMMENT "Stripping caffeine in Release …"
     VERBATIM)
 
 # ─────────────────────────────────────────────────────────────────
-# Convenience target
+# Convenience targets
 # ─────────────────────────────────────────────────────────────────
 add_custom_target(dist
-    COMMAND ${CMAKE_COMMAND} -E echo "=== caffeine build info ==="
+    COMMAND ${CMAKE_COMMAND} -E echo "=== caffeine build info: $<CONFIG> ==="
     COMMAND ls -lh "$<TARGET_FILE:caffeine>"
-    COMMAND ${CMAKE_COMMAND} -E echo "==========================="
+    COMMAND ${CMAKE_COMMAND} -E echo "================================"
     COMMENT "Show distribution build info"
     DEPENDS caffeine)

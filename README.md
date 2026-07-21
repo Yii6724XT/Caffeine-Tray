@@ -42,28 +42,46 @@ caffiene/
 
 ### 依赖
 
-- CMake >= 3.16
-- ninja / make
+- CMake >= 3.17
+- ninja（推荐）或 make
 - `musl-gcc`（推荐，Fedora 上可 `sudo dnf install musl-gcc`）
 
 `CMakeLists.txt` 会自动检测 `musl-gcc`。如果未安装，会回退到系统 gcc，但静态链接时可能出现 glibc NSS 警告。
 
 ### 编译
 
+推荐使用 Ninja Multi-Config 生成器（支持 Debug / Release 切换，无需重新配置）：
+
 ```bash
 cd /path/to/caffiene
 mkdir build && cd build
-cmake ..
-make
+cmake -G "Ninja Multi-Config" ..
+cmake --build . --config Release
 ```
 
-构建产物为 `build/caffeine`。
+也支持单配置生成器（plain Ninja、Unix Makefiles）：
+
+```bash
+mkdir build && cd build
+cmake ..          # 默认 Release
+make              # 或 ninja
+```
+
+构建产物为 `build/caffeine`（单配置）或 `build/Release/caffeine`（多配置）。
+
+Debug 构建（保留符号，不 strip）可用 `--config Debug`。
+
+### 便利目标
+
+```bash
+cmake --build . --target dist  # 显示构建信息与二进制大小
+```
 
 ### 验证
 
 ```bash
-file build/caffeine
-ldd build/caffeine   # 应显示“不是动态可执行文件”
+file build/caffeine   # 或 build/Release/caffeine
+ldd build/caffeine    # 应显示“不是动态可执行文件”
 ```
 
 ---
@@ -130,13 +148,8 @@ ninja -C build-musl
 
 mkdir -p ../../dbus/lib ../../dbus/include/dbus-1.0/dbus
 cp build-musl/dbus/libdbus-1.a ../../dbus/lib/
-cp dbus/dbus.h dbus/dbus-address.h dbus/dbus-arch-deps.h dbus/dbus-bus.h \
-   dbus/dbus-connection.h dbus/dbus-errors.h dbus/dbus-macros.h \
-   dbus/dbus-memory.h dbus/dbus-message.h dbus/dbus-misc.h \
-   dbus/dbus-pending-call.h dbus/dbus-protocol.h dbus/dbus-server.h \
-   dbus/dbus-shared.h dbus/dbus-signature.h dbus/dbus-syntax.h \
-   dbus/dbus-threads.h dbus/dbus-types.h \
-   ../../dbus/include/dbus-1.0/dbus/
+cp dbus/dbus.h dbus/dbus-*.h ../../dbus/include/dbus-1.0/dbus/
+cp build-musl/dbus/dbus-arch-deps.h ../../dbus/include/dbus-1.0/dbus/
 ```
 
 ---
