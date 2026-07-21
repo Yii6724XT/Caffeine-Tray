@@ -13,70 +13,68 @@
 /* ──────────────────────────────────────────────
  * Introspection XML
  * ────────────────────────────────────────────── */
-const char *sni_get_introspection_xml(void)
-{
+const char *sni_get_introspection_xml(void) {
     return
-        DBUS_INTROSPECT_1_0_XML_DOCTYPE_DECL_NODE
-        "<node>\n"
-        "  <interface name=\"org.freedesktop.DBus.Introspectable\">\n"
-        "    <method name=\"Introspect\">\n"
-        "      <arg name=\"data\" type=\"s\" direction=\"out\"/>\n"
-        "    </method>\n"
-        "  </interface>\n"
+            DBUS_INTROSPECT_1_0_XML_DOCTYPE_DECL_NODE
+            "<node>\n"
+            "  <interface name=\"org.freedesktop.DBus.Introspectable\">\n"
+            "    <method name=\"Introspect\">\n"
+            "      <arg name=\"data\" type=\"s\" direction=\"out\"/>\n"
+            "    </method>\n"
+            "  </interface>\n"
 
-        "  <interface name=\"org.freedesktop.DBus.Properties\">\n"
-        "    <method name=\"Get\">\n"
-        "      <arg name=\"interface\" type=\"s\" direction=\"in\"/>\n"
-        "      <arg name=\"property\"  type=\"s\" direction=\"in\"/>\n"
-        "      <arg name=\"value\"     type=\"v\" direction=\"out\"/>\n"
-        "    </method>\n"
-        "    <method name=\"GetAll\">\n"
-        "      <arg name=\"interface\" type=\"s\" direction=\"in\"/>\n"
-        "      <arg name=\"values\"    type=\"a{sv}\" direction=\"out\"/>\n"
-        "    </method>\n"
-        "  </interface>\n"
+            "  <interface name=\"org.freedesktop.DBus.Properties\">\n"
+            "    <method name=\"Get\">\n"
+            "      <arg name=\"interface\" type=\"s\" direction=\"in\"/>\n"
+            "      <arg name=\"property\"  type=\"s\" direction=\"in\"/>\n"
+            "      <arg name=\"value\"     type=\"v\" direction=\"out\"/>\n"
+            "    </method>\n"
+            "    <method name=\"GetAll\">\n"
+            "      <arg name=\"interface\" type=\"s\" direction=\"in\"/>\n"
+            "      <arg name=\"values\"    type=\"a{sv}\" direction=\"out\"/>\n"
+            "    </method>\n"
+            "  </interface>\n"
 
-        "  <interface name=\"" SNI_IFACE "\">\n"
-        "    <property name=\"Category\"    type=\"s\" access=\"read\"/>\n"
-        "    <property name=\"Id\"          type=\"s\" access=\"read\"/>\n"
-        "    <property name=\"Title\"       type=\"s\" access=\"read\"/>\n"
-        "    <property name=\"Status\"      type=\"s\" access=\"read\"/>\n"
-        "    <property name=\"WindowId\"    type=\"i\" access=\"read\"/>\n"
-        "    <property name=\"IconName\"    type=\"s\" access=\"read\"/>\n"
-        "    <property name=\"IconPixmap\"  type=\"a(iiay)\" access=\"read\"/>\n"
-        "    <property name=\"ItemIsMenu\"  type=\"b\" access=\"read\"/>\n"
-        "    <property name=\"Menu\"        type=\"o\" access=\"read\"/>\n"
+            "  <interface name=\"" SNI_IFACE "\">\n"
+            "    <property name=\"Category\"    type=\"s\" access=\"read\"/>\n"
+            "    <property name=\"Id\"          type=\"s\" access=\"read\"/>\n"
+            "    <property name=\"Title\"       type=\"s\" access=\"read\"/>\n"
+            "    <property name=\"Status\"      type=\"s\" access=\"read\"/>\n"
+            "    <property name=\"WindowId\"    type=\"i\" access=\"read\"/>\n"
+            "    <property name=\"IconName\"    type=\"s\" access=\"read\"/>\n"
+            "    <property name=\"IconPixmap\"  type=\"a(iiay)\" access=\"read\"/>\n"
+            "    <property name=\"ItemIsMenu\"  type=\"b\" access=\"read\"/>\n"
+            "    <property name=\"Menu\"        type=\"o\" access=\"read\"/>\n"
 
-        "    <method name=\"ContextMenu\">\n"
-        "      <arg name=\"x\" type=\"i\" direction=\"in\"/>\n"
-        "      <arg name=\"y\" type=\"i\" direction=\"in\"/>\n"
-        "    </method>\n"
-        "    <method name=\"Activate\">\n"
-        "      <arg name=\"x\" type=\"i\" direction=\"in\"/>\n"
-        "      <arg name=\"y\" type=\"i\" direction=\"in\"/>\n"
-        "    </method>\n"
-        "    <property name=\"ToolTip\" type=\"(sa(iiay)ss)\" access=\"read\"/>\n"
+            "    <method name=\"ContextMenu\">\n"
+            "      <arg name=\"x\" type=\"i\" direction=\"in\"/>\n"
+            "      <arg name=\"y\" type=\"i\" direction=\"in\"/>\n"
+            "    </method>\n"
+            "    <method name=\"Activate\">\n"
+            "      <arg name=\"x\" type=\"i\" direction=\"in\"/>\n"
+            "      <arg name=\"y\" type=\"i\" direction=\"in\"/>\n"
+            "    </method>\n"
+            "    <property name=\"ToolTip\" type=\"(sa(iiay)ss)\" access=\"read\"/>\n"
 
-        "    <signal name=\"NewIcon\"/>\n"
-        "    <signal name=\"NewToolTip\"/>\n"
-        "    <signal name=\"NewStatus\"/>\n"
-        "  </interface>\n"
+            "    <signal name=\"NewIcon\"/>\n"
+            "    <signal name=\"NewToolTip\"/>\n"
+            "    <signal name=\"NewStatus\"/>\n"
+            "  </interface>\n"
 
-        "  <interface name=\"" APP_IFACE "\">\n"
-        "    <signal name=\"" APP_SIGNAL "\">\n"
-        "      <arg name=\"reason\" type=\"s\"/>\n"
-        "      <arg name=\"count\"  type=\"i\"/>\n"
-        "      <arg name=\"time\"   type=\"t\"/>\n"
-        "    </signal>\n"
-        "  </interface>\n"
-        "</node>\n";
+            "  <interface name=\"" APP_IFACE "\">\n"
+            "    <signal name=\"" APP_SIGNAL "\">\n"
+            "      <arg name=\"reason\" type=\"s\"/>\n"
+            "      <arg name=\"count\"  type=\"i\"/>\n"
+            "      <arg name=\"time\"   type=\"t\"/>\n"
+            "    </signal>\n"
+            "  </interface>\n"
+            "</node>\n";
 }
 
 /* ──────────────────────────────────────────────
  * Signal emitters
  * ────────────────────────────────────────────── */
-void sni_emit_new_icon(void)
-{
+void sni_emit_new_icon(void) {
     DBusMessage *msg = dbus_message_new_signal(SNI_PATH, SNI_IFACE, "NewIcon");
     if (msg) {
         dbus_connection_send(g_conn, msg, NULL);
@@ -84,8 +82,7 @@ void sni_emit_new_icon(void)
     }
 }
 
-void sni_emit_new_tooltip(void)
-{
+void sni_emit_new_tooltip(void) {
     DBusMessage *msg = dbus_message_new_signal(SNI_PATH, SNI_IFACE, "NewToolTip");
     if (msg) {
         dbus_connection_send(g_conn, msg, NULL);
@@ -97,8 +94,7 @@ void sni_emit_new_tooltip(void)
  * Handle org.freedesktop.DBus.Properties.Get
  * ────────────────────────────────────────────── */
 static dbus_bool_t handle_properties_get(DBusMessage *msg,
-                                         DBusMessage **reply)
-{
+                                         DBusMessage **reply) {
     DBusMessageIter args, sub;
     const char *iface = NULL, *prop = NULL;
 
@@ -116,16 +112,16 @@ static dbus_bool_t handle_properties_get(DBusMessage *msg,
 
     const char *variant_sig = NULL;
 
-    if (strcmp(prop, "Category") == 0)        variant_sig = DBUS_TYPE_STRING_AS_STRING;
-    else if (strcmp(prop, "Id") == 0)          variant_sig = DBUS_TYPE_STRING_AS_STRING;
-    else if (strcmp(prop, "Title") == 0)         variant_sig = DBUS_TYPE_STRING_AS_STRING;
-    else if (strcmp(prop, "Status") == 0)        variant_sig = DBUS_TYPE_STRING_AS_STRING;
-    else if (strcmp(prop, "WindowId") == 0)      variant_sig = DBUS_TYPE_INT32_AS_STRING;
-    else if (strcmp(prop, "IconName") == 0)      variant_sig = DBUS_TYPE_STRING_AS_STRING;
-    else if (strcmp(prop, "IconPixmap") == 0)    variant_sig = "a(iiay)";
-    else if (strcmp(prop, "ItemIsMenu") == 0)    variant_sig = DBUS_TYPE_BOOLEAN_AS_STRING;
-    else if (strcmp(prop, "Menu") == 0)          variant_sig = DBUS_TYPE_OBJECT_PATH_AS_STRING;
-    else if (strcmp(prop, "ToolTip") == 0)       variant_sig = "(sa(iiay)ss)";
+    if (strcmp(prop, "Category") == 0) variant_sig = DBUS_TYPE_STRING_AS_STRING;
+    else if (strcmp(prop, "Id") == 0) variant_sig = DBUS_TYPE_STRING_AS_STRING;
+    else if (strcmp(prop, "Title") == 0) variant_sig = DBUS_TYPE_STRING_AS_STRING;
+    else if (strcmp(prop, "Status") == 0) variant_sig = DBUS_TYPE_STRING_AS_STRING;
+    else if (strcmp(prop, "WindowId") == 0) variant_sig = DBUS_TYPE_INT32_AS_STRING;
+    else if (strcmp(prop, "IconName") == 0) variant_sig = DBUS_TYPE_STRING_AS_STRING;
+    else if (strcmp(prop, "IconPixmap") == 0) variant_sig = "a(iiay)";
+    else if (strcmp(prop, "ItemIsMenu") == 0) variant_sig = DBUS_TYPE_BOOLEAN_AS_STRING;
+    else if (strcmp(prop, "Menu") == 0) variant_sig = DBUS_TYPE_OBJECT_PATH_AS_STRING;
+    else if (strcmp(prop, "ToolTip") == 0) variant_sig = "(sa(iiay)ss)";
 
     if (!variant_sig)
         return FALSE;
@@ -137,7 +133,7 @@ static dbus_bool_t handle_properties_get(DBusMessage *msg,
 
     DBusMessageIter variant;
     dbus_message_iter_open_container(&sub, DBUS_TYPE_VARIANT,
-        variant_sig, &variant);
+                                     variant_sig, &variant);
 
     if (strcmp(prop, "Category") == 0) {
         const char *v = "ApplicationStatus";
@@ -168,13 +164,13 @@ static dbus_bool_t handle_properties_get(DBusMessage *msg,
     } else if (strcmp(prop, "ToolTip") == 0) {
         DBusMessageIter tt_struct, tt_empty_array;
         const char *tt_title = g_caffeine_on ? "Caffeine ON — 已阻止息屏" : "Caffeine OFF — 正常";
-        const char *tt_body  = "";
-        const char *tt_icon  = "";
+        const char *tt_body = "";
+        const char *tt_icon = "";
         dbus_message_iter_open_container(&variant, DBUS_TYPE_STRUCT,
-            NULL, &tt_struct);
+                                         NULL, &tt_struct);
         dbus_message_iter_append_basic(&tt_struct, DBUS_TYPE_STRING, &tt_icon);
         dbus_message_iter_open_container(&tt_struct, DBUS_TYPE_ARRAY,
-            "(iiay)", &tt_empty_array);
+                                         "(iiay)", &tt_empty_array);
         dbus_message_iter_close_container(&tt_struct, &tt_empty_array);
         dbus_message_iter_append_basic(&tt_struct, DBUS_TYPE_STRING, &tt_title);
         dbus_message_iter_append_basic(&tt_struct, DBUS_TYPE_STRING, &tt_body);
@@ -193,8 +189,7 @@ static dbus_bool_t handle_properties_get(DBusMessage *msg,
  * Handle org.freedesktop.DBus.Properties.GetAll
  * ────────────────────────────────────────────── */
 static dbus_bool_t handle_properties_get_all(DBusMessage *msg,
-                                            DBusMessage **reply)
-{
+                                             DBusMessage **reply) {
     DBusMessageIter args, arr, sub;
     const char *iface = NULL;
 
@@ -211,7 +206,7 @@ static dbus_bool_t handle_properties_get_all(DBusMessage *msg,
 
     dbus_message_iter_init_append(*reply, &sub);
     dbus_message_iter_open_container(&sub, DBUS_TYPE_ARRAY,
-        "{sv}", &arr);
+                                     "{sv}", &arr);
 
 #define APPEND_DICT_ENTRY_STRING(n, v) do {                            \
     DBusMessageIter _dentry, _dvar;                                    \
@@ -255,29 +250,29 @@ static dbus_bool_t handle_properties_get_all(DBusMessage *msg,
     dbus_message_iter_close_container(&arr, &_dentry);                 \
 } while(0)
 
-    APPEND_DICT_ENTRY_STRING("Category",    "ApplicationStatus");
-    APPEND_DICT_ENTRY_STRING("Id",          APP_ID);
-    APPEND_DICT_ENTRY_STRING("Title",       APP_NAME);
-    APPEND_DICT_ENTRY_STRING("Status",      "Active");
-    APPEND_DICT_ENTRY_INT32( "WindowId",    0);
-    APPEND_DICT_ENTRY_STRING("IconName",    "");
+    APPEND_DICT_ENTRY_STRING("Category", "ApplicationStatus");
+    APPEND_DICT_ENTRY_STRING("Id", APP_ID);
+    APPEND_DICT_ENTRY_STRING("Title", APP_NAME);
+    APPEND_DICT_ENTRY_STRING("Status", "Active");
+    APPEND_DICT_ENTRY_INT32("WindowId", 0);
+    APPEND_DICT_ENTRY_STRING("IconName", "");
 
     /* IconPixmap */
     {
         DBusMessageIter _dentry, _dvar;
         const char *_pname = "IconPixmap";
         dbus_message_iter_open_container(&arr, DBUS_TYPE_DICT_ENTRY,
-            NULL, &_dentry);
+                                         NULL, &_dentry);
         dbus_message_iter_append_basic(&_dentry, DBUS_TYPE_STRING, &_pname);
         dbus_message_iter_open_container(&_dentry, DBUS_TYPE_VARIANT,
-            "a(iiay)", &_dvar);
+                                         "a(iiay)", &_dvar);
         icon_append_pixmap(&_dvar);
         dbus_message_iter_close_container(&_dentry, &_dvar);
         dbus_message_iter_close_container(&arr, &_dentry);
     }
 
-    APPEND_DICT_ENTRY_BOOL(  "ItemIsMenu",  FALSE);
-    APPEND_DICT_ENTRY_STRING("Menu",        "/NO_DBUSMENU");
+    APPEND_DICT_ENTRY_BOOL("ItemIsMenu", FALSE);
+    APPEND_DICT_ENTRY_STRING("Menu", "/NO_DBUSMENU");
 
     /* ToolTip */
     {
@@ -285,17 +280,17 @@ static dbus_bool_t handle_properties_get_all(DBusMessage *msg,
         const char *_pname = "ToolTip";
         const char *_tt_icon = "";
         const char *_tt_title = g_caffeine_on ? "Caffeine ON — 已阻止息屏" : "Caffeine OFF — 正常";
-        const char *_tt_body  = "";
+        const char *_tt_body = "";
         dbus_message_iter_open_container(&arr, DBUS_TYPE_DICT_ENTRY,
-            NULL, &_dentry);
+                                         NULL, &_dentry);
         dbus_message_iter_append_basic(&_dentry, DBUS_TYPE_STRING, &_pname);
         dbus_message_iter_open_container(&_dentry, DBUS_TYPE_VARIANT,
-            "(sa(iiay)ss)", &_dvar);
+                                         "(sa(iiay)ss)", &_dvar);
         dbus_message_iter_open_container(&_dvar, DBUS_TYPE_STRUCT,
-            NULL, &_tt_struct);
+                                         NULL, &_tt_struct);
         dbus_message_iter_append_basic(&_tt_struct, DBUS_TYPE_STRING, &_tt_icon);
         dbus_message_iter_open_container(&_tt_struct, DBUS_TYPE_ARRAY,
-            "(iiay)", &_tt_empty);
+                                         "(iiay)", &_tt_empty);
         dbus_message_iter_close_container(&_tt_struct, &_tt_empty);
         dbus_message_iter_append_basic(&_tt_struct, DBUS_TYPE_STRING, &_tt_title);
         dbus_message_iter_append_basic(&_tt_struct, DBUS_TYPE_STRING, &_tt_body);
@@ -317,9 +312,8 @@ static dbus_bool_t handle_properties_get_all(DBusMessage *msg,
  * D-Bus object path message dispatcher
  * ────────────────────────────────────────────── */
 SniDispatchResult sni_dispatch_message(DBusConnection *conn,
-                                       DBusMessage    *msg)
-{
-    const char *iface  = dbus_message_get_interface(msg);
+                                       DBusMessage *msg) {
+    const char *iface = dbus_message_get_interface(msg);
     const char *member = dbus_message_get_member(msg);
 
     if (!iface || !member)
@@ -359,8 +353,8 @@ SniDispatchResult sni_dispatch_message(DBusConnection *conn,
 
         if (!ok) {
             DBusMessage *err = dbus_message_new_error(msg,
-                DBUS_ERROR_INVALID_ARGS,
-                "Unknown property or interface");
+                                                      DBUS_ERROR_INVALID_ARGS,
+                                                      "Unknown property or interface");
             if (err) {
                 dbus_connection_send(conn, err, NULL);
                 dbus_message_unref(err);
@@ -387,8 +381,8 @@ SniDispatchResult sni_dispatch_message(DBusConnection *conn,
             return SNI_DISPATCH_CONTEXT_MENU;
         } else {
             DBusMessage *err = dbus_message_new_error(msg,
-                "org.freedesktop.DBus.Error.UnknownMethod",
-                "Method not implemented");
+                                                      "org.freedesktop.DBus.Error.UnknownMethod",
+                                                      "Method not implemented");
             if (err) {
                 dbus_connection_send(conn, err, NULL);
                 dbus_message_unref(err);
@@ -403,8 +397,7 @@ SniDispatchResult sni_dispatch_message(DBusConnection *conn,
 /* ──────────────────────────────────────────────
  * Register with the StatusNotifierWatcher
  * ────────────────────────────────────────────── */
-dbus_bool_t sni_register(DBusConnection *conn)
-{
+dbus_bool_t sni_register(DBusConnection *conn) {
     DBusMessage *call;
     DBusMessage *reply;
     DBusError err = DBUS_ERROR_INIT;
@@ -427,11 +420,11 @@ dbus_bool_t sni_register(DBusConnection *conn)
     }
 
     dbus_message_append_args(call,
-        DBUS_TYPE_STRING, &bus_name,
-        DBUS_TYPE_INVALID);
+                             DBUS_TYPE_STRING, &bus_name,
+                             DBUS_TYPE_INVALID);
 
     reply = dbus_connection_send_with_reply_and_block(conn, call,
-        DBUS_TIMEOUT_USE_DEFAULT, &err);
+                                                      DBUS_TIMEOUT_USE_DEFAULT, &err);
     dbus_message_unref(call);
 
     if (!reply) {

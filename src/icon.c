@@ -11,19 +11,25 @@
  * Index: [caffeine_off/on][light/dark][pixel * 4]
  * ────────────────────────────────────────────── */
 const unsigned char g_icon_data[2][2][ICON_W * ICON_H * 4] = {
-    {  /* caffeine OFF */
-        {  /* light theme */
+    {
+        /* caffeine OFF */
+        {
+            /* light theme */
 #include "icon-cup-light.inc"
         },
-        {  /* dark theme */
+        {
+            /* dark theme */
 #include "icon-cup-dark.inc"
         },
     },
-    {  /* caffeine ON */
-        {  /* light theme */
+    {
+        /* caffeine ON */
+        {
+            /* light theme */
 #include "icon-coffee-light.inc"
         },
-        {  /* dark theme */
+        {
+            /* dark theme */
 #include "icon-coffee-dark.inc"
         },
     },
@@ -33,8 +39,7 @@ const unsigned char g_icon_data[2][2][ICON_W * ICON_H * 4] = {
  * Encode the current icon into the a(iiay) array
  * format the SNI spec demands.
  * ────────────────────────────────────────────── */
-dbus_bool_t icon_append_pixmap(DBusMessageIter *iter)
-{
+dbus_bool_t icon_append_pixmap(DBusMessageIter *iter) {
     const int w = ICON_W, h = ICON_H;
     const int total_bytes = w * h * 4;
 
@@ -43,12 +48,12 @@ dbus_bool_t icon_append_pixmap(DBusMessageIter *iter)
 
     /* a(iiay) → array of struct */
     if (!dbus_message_iter_open_container(iter, DBUS_TYPE_ARRAY,
-            "(iiay)", &array))
+                                          "(iiay)", &array))
         return FALSE;
 
     /* Open one struct */
     if (!dbus_message_iter_open_container(&array, DBUS_TYPE_STRUCT,
-            NULL, &struct_iter)) {
+                                          NULL, &struct_iter)) {
         dbus_message_iter_abandon_container(iter, &array);
         return FALSE;
     }
@@ -60,7 +65,7 @@ dbus_bool_t icon_append_pixmap(DBusMessageIter *iter)
 
     /* pixel data (array of byte) */
     if (!dbus_message_iter_open_container(&struct_iter, DBUS_TYPE_ARRAY,
-            DBUS_TYPE_BYTE_AS_STRING, &byte_array)) {
+                                          DBUS_TYPE_BYTE_AS_STRING, &byte_array)) {
         dbus_message_iter_abandon_container(&array, &struct_iter);
         dbus_message_iter_abandon_container(iter, &array);
         return FALSE;

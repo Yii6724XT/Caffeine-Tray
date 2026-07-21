@@ -21,28 +21,26 @@
 /* ──────────────────────────────────────────────
  * Global state
  * ────────────────────────────────────────────── */
-DBusConnection     *g_conn = NULL;
+DBusConnection *g_conn = NULL;
 volatile sig_atomic_t g_running = 1;
-int                 g_caffeine_on = 0;
-int                 g_dark_theme  = 0;
-int                 g_click_count = 0;
+int g_caffeine_on = 0;
+int g_dark_theme = 0;
+int g_click_count = 0;
 
 static struct timespec s_last_right_click = {0, 0};
 
 /* ──────────────────────────────────────────────
  * Signal handler for clean shutdown
  * ────────────────────────────────────────────── */
-static void handle_signal(int sig)
-{
-    (void)sig;
+static void handle_signal(int sig) {
+    (void) sig;
     g_running = 0;
 }
 
 /* ──────────────────────────────────────────────
  * Helper: send a D-Bus signal on our custom interface
  * ────────────────────────────────────────────── */
-static void emit_click_signal(const char *reason)
-{
+static void emit_click_signal(const char *reason) {
     DBusMessage *msg = dbus_message_new_signal(SNI_PATH, APP_IFACE, APP_SIGNAL);
     if (!msg) {
         fprintf(stderr, "Error: cannot create signal message\n");
@@ -56,7 +54,7 @@ static void emit_click_signal(const char *reason)
     dbus_message_iter_append_basic(&iter, DBUS_TYPE_STRING, &s);
     dbus_message_iter_append_basic(&iter, DBUS_TYPE_INT32, &g_click_count);
 
-    dbus_uint64_t now = (dbus_uint64_t)time(NULL);
+    dbus_uint64_t now = (dbus_uint64_t) time(NULL);
     dbus_message_iter_append_basic(&iter, DBUS_TYPE_UINT64, &now);
 
     if (!dbus_connection_send(g_conn, msg, NULL))
@@ -68,8 +66,7 @@ static void emit_click_signal(const char *reason)
 /* ──────────────────────────────────────────────
  * Update icon and tooltip to match current state+theme
  * ────────────────────────────────────────────── */
-static void refresh_icon(void)
-{
+static void refresh_icon(void) {
     sni_emit_new_icon();
     sni_emit_new_tooltip();
 }
@@ -77,8 +74,7 @@ static void refresh_icon(void)
 /* ──────────────────────────────────────────────
  * Toggle caffeine on/off
  * ────────────────────────────────────────────── */
-static void toggle_caffeine(void)
-{
+static void toggle_caffeine(void) {
     g_caffeine_on = !g_caffeine_on;
     if (g_caffeine_on)
         screensaver_inhibit();
@@ -97,11 +93,10 @@ static void toggle_caffeine(void)
  * ────────────────────────────────────────────── */
 static DBusHandlerResult
 filter_message(DBusConnection *connection,
-              DBusMessage    *msg,
-              void           *user_data)
-{
-    (void)connection;
-    (void)user_data;
+               DBusMessage *msg,
+               void *user_data) {
+    (void) connection;
+    (void) user_data;
 
     ThemePreference new_pref;
     if (theme_parse_change_signal(msg, &new_pref)) {
@@ -124,49 +119,48 @@ filter_message(DBusConnection *connection,
  * ────────────────────────────────────────────── */
 static DBusHandlerResult
 object_message_handler(DBusConnection *conn,
-                       DBusMessage    *msg,
-                       void           *user_data)
-{
-    (void)user_data;
+                       DBusMessage *msg,
+                       void *user_data) {
+    (void) user_data;
 
     SniDispatchResult r = sni_dispatch_message(conn, msg);
 
     switch (r) {
-    case SNI_DISPATCH_ACTIVATE:
-        g_click_count++;
-        toggle_caffeine();
-        printf("[caffeine] Activate (left click) #%d\n", g_click_count);
-        fflush(stdout);
-        emit_click_signal("activate");
-        return DBUS_HANDLER_RESULT_HANDLED;
+        case SNI_DISPATCH_ACTIVATE:
+            g_click_count++;
+            toggle_caffeine();
+            printf("[caffeine] Activate (left click) #%d\n", g_click_count);
+            fflush(stdout);
+            emit_click_signal("activate");
+            return DBUS_HANDLER_RESULT_HANDLED;
 
-    case SNI_DISPATCH_CONTEXT_MENU:
-        g_click_count++;
-        printf("[caffeine] ContextMenu (right click) #%d\n", g_click_count);
-        fflush(stdout);
-        emit_click_signal("context-menu");
+        case SNI_DISPATCH_CONTEXT_MENU:
+            g_click_count++;
+            printf("[caffeine] ContextMenu (right click) #%d\n", g_click_count);
+            fflush(stdout);
+            emit_click_signal("context-menu");
 
-        /* Double right-click within 400ms → exit */
-        {
-            struct timespec now;
-            clock_gettime(CLOCK_MONOTONIC, &now);
-            long ms = (now.tv_sec - s_last_right_click.tv_sec) * 1000
-                     + (now.tv_nsec - s_last_right_click.tv_nsec) / 1000000;
-            if (ms > 0 && ms < 400) {
-                printf("[caffeine] Double right-click detected, exiting...\n");
-                fflush(stdout);
-                g_running = 0;
+            /* Double right-click within 400ms → exit */
+            {
+                struct timespec now;
+                clock_gettime(CLOCK_MONOTONIC, &now);
+                long ms = (now.tv_sec - s_last_right_click.tv_sec) * 1000
+                          + (now.tv_nsec - s_last_right_click.tv_nsec) / 1000000;
+                if (ms > 0 && ms < 400) {
+                    printf("[caffeine] Double right-click detected, exiting...\n");
+                    fflush(stdout);
+                    g_running = 0;
+                }
+                s_last_right_click = now;
             }
-            s_last_right_click = now;
-        }
-        return DBUS_HANDLER_RESULT_HANDLED;
+            return DBUS_HANDLER_RESULT_HANDLED;
 
-    case SNI_DISPATCH_HANDLED:
-        return DBUS_HANDLER_RESULT_HANDLED;
+        case SNI_DISPATCH_HANDLED:
+            return DBUS_HANDLER_RESULT_HANDLED;
 
-    case SNI_DISPATCH_NOT_OURS:
-    default:
-        return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+        case SNI_DISPATCH_NOT_OURS:
+        default:
+            return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
     }
 }
 
@@ -178,13 +172,12 @@ static DBusObjectPathVTable s_vtable = {
 /* ──────────────────────────────────────────────
  * Main
  * ────────────────────────────────────────────── */
-int main(void)
-{
+int main(void) {
     DBusError err;
     DBusError init_err;
     int ret = 1;
 
-    signal(SIGINT,  handle_signal);
+    signal(SIGINT, handle_signal);
     signal(SIGTERM, handle_signal);
 
     printf("=== Caffeine Tray ===\n");
@@ -209,7 +202,7 @@ int main(void)
                  "org.kde.StatusNotifierItem-%d-1", getpid());
         dbus_error_init(&init_err);
         int r = dbus_bus_request_name(g_conn, name_buf,
-            DBUS_NAME_FLAG_DO_NOT_QUEUE, &init_err);
+                                      DBUS_NAME_FLAG_DO_NOT_QUEUE, &init_err);
         if (r == DBUS_REQUEST_NAME_REPLY_PRIMARY_OWNER)
             printf("[caffeine] Bus name: %s\n", name_buf);
         else if (r == DBUS_REQUEST_NAME_REPLY_EXISTS)
@@ -221,7 +214,7 @@ int main(void)
 
     /* ── Register object path ── */
     if (!dbus_connection_try_register_object_path(g_conn, SNI_PATH,
-            &s_vtable, NULL, &init_err)) {
+                                                  &s_vtable, NULL, &init_err)) {
         fprintf(stderr, "Error: cannot register object path: %s\n",
                 init_err.message);
         dbus_error_free(&init_err);

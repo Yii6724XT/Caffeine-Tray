@@ -26,9 +26,8 @@
 /* ──────────────────────────────────────────────
  * Environment override
  * ────────────────────────────────────────────── */
-static ThemePreference theme_env_override(void)
-{
-    const char *dark  = getenv("CAFFEINE_FORCE_DARK");
+static ThemePreference theme_env_override(void) {
+    const char *dark = getenv("CAFFEINE_FORCE_DARK");
     const char *light = getenv("CAFFEINE_FORCE_LIGHT");
 
     if (dark && (dark[0] == '1' || strcasecmp(dark, "true") == 0 ||
@@ -45,20 +44,18 @@ static ThemePreference theme_env_override(void)
 /* ──────────────────────────────────────────────
  * xdg-desktop-portal
  * ────────────────────────────────────────────── */
-ThemePreference theme_from_portal_value(dbus_uint32_t value)
-{
+ThemePreference theme_from_portal_value(dbus_uint32_t value) {
     /* https://flatpak.github.io/xdg-desktop-portal/docs/
      *    doc-org.freedesktop.portal.Settings.html
      * 0 = no preference, 1 = prefer dark, 2 = prefer light */
     switch (value) {
-    case 1: return THEME_DARK;
-    case 2: return THEME_LIGHT;
-    default: return THEME_UNKNOWN;
+        case 1: return THEME_DARK;
+        case 2: return THEME_LIGHT;
+        default: return THEME_UNKNOWN;
     }
 }
 
-static ThemePreference detect_via_portal(DBusConnection *conn)
-{
+static ThemePreference detect_via_portal(DBusConnection *conn) {
     DBusMessage *call, *reply;
     DBusError err = DBUS_ERROR_INIT;
     ThemePreference pref = THEME_UNKNOWN;
@@ -68,15 +65,15 @@ static ThemePreference detect_via_portal(DBusConnection *conn)
         PORTAL_IFACE, PORTAL_READ);
     if (!call) return THEME_UNKNOWN;
 
-    const char *ns  = "org.freedesktop.appearance";
+    const char *ns = "org.freedesktop.appearance";
     const char *key = "color-scheme";
     dbus_message_append_args(call,
-        DBUS_TYPE_STRING, &ns,
-        DBUS_TYPE_STRING, &key,
-        DBUS_TYPE_INVALID);
+                             DBUS_TYPE_STRING, &ns,
+                             DBUS_TYPE_STRING, &key,
+                             DBUS_TYPE_INVALID);
 
     reply = dbus_connection_send_with_reply_and_block(conn, call,
-                QUERY_TIMEOUT_MS, &err);
+                                                      QUERY_TIMEOUT_MS, &err);
     dbus_message_unref(call);
 
     if (reply) {
@@ -101,8 +98,7 @@ static ThemePreference detect_via_portal(DBusConnection *conn)
 /* ──────────────────────────────────────────────
  * GTK settings.ini fallback
  * ────────────────────────────────────────────── */
-static ThemePreference detect_via_gtk(void)
-{
+static ThemePreference detect_via_gtk(void) {
     const char *home = getenv("HOME");
     if (!home) return THEME_UNKNOWN;
 
@@ -117,7 +113,7 @@ static ThemePreference detect_via_gtk(void)
 
     for (i = 0; rel_paths[i]; i++) {
         int n = snprintf(path, sizeof(path), "%s%s", home, rel_paths[i]);
-        if (n < 0 || (size_t)n >= sizeof(path))
+        if (n < 0 || (size_t) n >= sizeof(path))
             continue;
 
         FILE *fp = fopen(path, "r");
@@ -126,7 +122,7 @@ static ThemePreference detect_via_gtk(void)
         while (fgets(buf, sizeof(buf), fp)) {
             /* Strip trailing newline */
             size_t len = strlen(buf);
-            while (len > 0 && (buf[len-1] == '\n' || buf[len-1] == '\r'))
+            while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r'))
                 buf[--len] = '\0';
 
             if (strcmp(buf, "gtk-application-prefer-dark-theme=true") == 0) {
@@ -143,8 +139,7 @@ static ThemePreference detect_via_gtk(void)
 /* ──────────────────────────────────────────────
  * Public API
  * ────────────────────────────────────────────── */
-ThemePreference theme_query(DBusConnection *conn)
-{
+ThemePreference theme_query(DBusConnection *conn) {
     ThemePreference pref;
 
     pref = theme_env_override();
@@ -171,14 +166,13 @@ ThemePreference theme_query(DBusConnection *conn)
     return THEME_LIGHT;
 }
 
-void theme_add_matches(DBusConnection *conn)
-{
+void theme_add_matches(DBusConnection *conn) {
     DBusError err = DBUS_ERROR_INIT;
 
     /* Frontend signal from xdg-desktop-portal */
     const char *rule = "type='signal',"
-        "interface='" PORTAL_IFACE "',"
-        "member='SettingChanged'";
+            "interface='" PORTAL_IFACE "',"
+            "member='SettingChanged'";
     dbus_bus_add_match(conn, rule, &err);
     if (dbus_error_is_set(&err)) {
         fprintf(stderr, "[theme] Warning: add portal match failed: %s\n",
@@ -189,8 +183,8 @@ void theme_add_matches(DBusConnection *conn)
     /* Backend implementation signal (some compositors emit this directly) */
     dbus_error_init(&err);
     const char *impl_rule = "type='signal',"
-        "interface='org.freedesktop.impl.portal.Settings',"
-        "member='SettingChanged'";
+            "interface='org.freedesktop.impl.portal.Settings',"
+            "member='SettingChanged'";
     dbus_bus_add_match(conn, impl_rule, &err);
     if (dbus_error_is_set(&err)) {
         fprintf(stderr, "[theme] Warning: add impl-portal match failed: %s\n",
@@ -203,8 +197,7 @@ void theme_add_matches(DBusConnection *conn)
  *   (namespace, key, value) where value is variant
  * Return TRUE if the signal is about org.freedesktop.appearance/color-scheme. */
 dbus_bool_t theme_parse_change_signal(DBusMessage *msg,
-                                      ThemePreference *out_pref)
-{
+                                      ThemePreference *out_pref) {
     if (!dbus_message_is_signal(msg, PORTAL_IFACE, "SettingChanged") &&
         !dbus_message_is_signal(msg, "org.freedesktop.impl.portal.Settings",
                                 "SettingChanged"))
