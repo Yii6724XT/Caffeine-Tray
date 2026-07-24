@@ -20,7 +20,7 @@
 ## 项目结构
 
 ```
-caffiene/
+caffeine/
 ├── CMakeLists.txt
 ├── README.md
 ├── icon/                  # SVG 图标源文件 + 内嵌 .inc 像素数据
@@ -53,7 +53,7 @@ caffiene/
 推荐使用 Ninja Multi-Config 生成器（支持 Debug / Release 切换，无需重新配置）：
 
 ```bash
-cd /path/to/caffiene
+cd /path/to/caffeine
 mkdir build && cd build
 cmake -G "Ninja Multi-Config" ..
 cmake --build . --config Release
@@ -96,9 +96,9 @@ ldd build/caffeine    # 应显示“不是动态可执行文件”
 
 ### 环境变量
 
-| 变量 | 说明 |
-|------|------|
-| `CAFFEINE_FORCE_DARK=1` | 强制使用深色主题图标 |
+| 变量                       | 说明         |
+| ------------------------ | ---------- |
+| `CAFFEINE_FORCE_DARK=1`  | 强制使用深色主题图标 |
 | `CAFFEINE_FORCE_LIGHT=1` | 强制使用浅色主题图标 |
 
 用于测试或绕过自动检测：
@@ -115,8 +115,11 @@ CAFFEINE_FORCE_DARK=1 ./build/caffeine
 
 1. `CAFFEINE_FORCE_DARK` / `CAFFEINE_FORCE_LIGHT` 环境变量
 2. `xdg-desktop-portal`：`org.freedesktop.appearance color-scheme`
+   
    - `0` = 无偏好
+   
    - `1` = 深色
+   
    - `2` = 浅色
 3. GTK 配置：`~/.config/gtk-3.0/settings.ini` 或 `gtk-4.0/settings.ini`
 4. 默认浅色
